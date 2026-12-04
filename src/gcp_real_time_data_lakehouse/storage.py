@@ -11,7 +11,7 @@ def write_events_to_gcs(records: list[dict[str, Any]], bucket_name: str, prefix:
     errors = validate_records(records)
     if errors:
         raise ValueError("; ".join(errors))
-    if not bucket_name.strip():
+    if not isinstance(bucket_name, str) or not bucket_name.strip():
         raise ValueError("bucket_name is required")
     if client is None:
         try:
@@ -23,6 +23,8 @@ def write_events_to_gcs(records: list[dict[str, Any]], bucket_name: str, prefix:
     partitions: dict[str, list[dict[str, Any]]] = {}
     for row in records:
         timestamp = datetime.fromisoformat(row["event_time"].replace("Z", "+00:00"))
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
         day = timestamp.astimezone(timezone.utc).date().isoformat()
         partitions.setdefault(day, []).append(row)
     written = []
