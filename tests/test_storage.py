@@ -27,3 +27,13 @@ def test_gcs_writer_writes_deterministic_partitioned_jsonl():
     assert len(client.target.blobs) == 1
     assert "event_date=2026-12-01" in client.target.blobs[0].name
     assert client.target.blobs[0].content_type == "application/x-ndjson"
+
+
+def test_naive_event_timestamps_are_treated_as_utc():
+    client = FakeStorage()
+    result = write_events_to_gcs(
+        [{"event_id": "naive", "event_time": "2026-12-01T23:30:00"}],
+        "demo-bucket",
+        client=client,
+    )
+    assert "event_date=2026-12-01" in result["objects_written"][0]["name"]
