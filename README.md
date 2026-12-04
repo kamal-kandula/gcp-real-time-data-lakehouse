@@ -1,49 +1,58 @@
-# Real-Time GCP Data Lakehouse & Analytics Platform
+# GCP Real-Time Data Lakehouse
 
-> Independent portfolio project · Data Engineering / GCP
+A watermark-aware event processing core with an optional, working Google Cloud Storage landing-zone writer.
 
-An event pipeline that separates current events from late and malformed arrivals and summarizes accepted event types.
+## Implemented
 
-## What is implemented
+- Parse and normalize ISO-8601 event timestamps to UTC.
+- Separate late events using a configurable lateness threshold.
+- Deduplicate event IDs by retaining the latest accepted event.
+- Aggregate accepted events by event type.
+- Write validated event JSONL to GCS with UTC date partitions and deterministic content-hash object names.
+- Unit-test the GCS adapter with a mocked storage client.
+- Expose the local event-analysis core through FastAPI.
 
-`src/gcp_real_time_data_lakehouse/core.py` contains the domain logic. The public functions are `validate_records` and `analyze`; their inputs are ordinary Python records so the logic can be tested without cloud credentials.
+This repository does not claim that Pub/Sub, Dataflow, BigQuery, Dataproc, or Composer resources have been deployed. GCS writing is implemented; a configured GCP project and credentials are required for live cloud execution.
 
-The implementation demonstrates a simple watermark policy in local Python. A production streaming job needs event-time windows, state, checkpointing, and a configured Dataflow or Spark runner.
-
-## Technology
-
-Kafka Spark GCS Airflow BigQuery dbt Looker Studio
-
-## Run locally
-
-Python 3.10 or newer is required. From this directory:
+## Setup
 
 ```bash
 python -m venv .venv
-# macOS / Linux
 source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-python -m pytest -q
+python -m pip install -e ".[dev,gcp]"
+pytest -q
 ```
 
-If you want to run the HTTP service, start it with the module shown in `pyproject.toml` and the package API file. The interactive API schema is available at `/docs` when the service is running.
+Configure Application Default Credentials, for example with gcloud auth application-default login.
 
-## Repository layout
+## Upload validated events
 
-- `src/` — application and domain code
-- `tests/` — deterministic tests using local inputs
-- `data/` or `examples/` — small example inputs where included
-- `docs/` — design, operations, and security notes
-- `.github/workflows/` — automated checks
+```python
+from gcp_real_time_data_lakehouse.storage import write_events_to_gcs
 
-## Design notes
+result = write_events_to_gcs(
+    records=[
+        {"event_id": "e-1", "event_time": "2026-12-01T10:00:00Z", "event_type": "order"}
+    ],
+    bucket_name="YOUR_BUCKET",
+    prefix="raw/events",
+)
+print(result)
+```
 
-The domain logic is kept separate from cloud services and external providers. That makes the rules testable locally and leaves credentials, deployment topology, and managed-service choices in the infrastructure layer. Example records are synthetic. No production deployment, customer data, benchmark result, or cloud execution is claimed here.
+Objects are written under event_date=YYYY-MM-DD/ and include a SHA-256 digest in the object name.
 
-## Next engineering steps
+## Run the API
 
-The next step is to connect the relevant managed service, add an integration test against that service, and record the runtime configuration used. Those steps should be completed before describing the project as deployed.
+```bash
+uvicorn gcp_real_time_data_lakehouse.api:app --reload
+```
+
+Open http://127.0.0.1:8000/docs.
+
+## Scope
+
+The GCS writer is a batch landing-zone adapter. The Python watermark implementation is not a distributed streaming state store. Production use still requires IAM, encryption, schema evolution, monitoring, orchestration, and a configured downstream analytics engine.
 
 ## License
 
