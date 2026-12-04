@@ -1,0 +1,14 @@
+[
+  {
+    "event_id": "evt-001",
+    "event_time": "2026-01-01T10:00:00Z",
+    "event_type": "purchase",
+    "amount": 49.99
+  },
+  {
+    "event_id": "evt-002",
+    "event_time": "2026-01-01T10:01:00Z",
+    "event_type": "page_view",
+    "amount": 0
+  }
+]
